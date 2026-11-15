@@ -27,6 +27,7 @@ from ui.updchk_dialog import UpdchkDialog
 from core.translator import tr, get_lang
 
 import json
+from packaging.version import Version
 
 class RSAPAboutWnd(QDialog):
 	def __init__(self, parent):
@@ -77,7 +78,7 @@ class RSAPAboutWnd(QDialog):
 		self.updchk_dialog.force_close()
 		text = json.loads(text)
 		ver = text['ver']
-		if ver <= VERSION:
+		if Version(ver) <= Version(VERSION):
 			dialog = QMessageBox(self)
 			dialog.setWindowTitle(tr('updchk_info') + ' - RSAP')
 			dialog.setIcon(QMessageBox.Information)
@@ -94,7 +95,7 @@ class RSAPAboutWnd(QDialog):
 		open_btn = dialog.addButton(tr('updchk_open'), QMessageBox.ButtonRole.AcceptRole)
 		dialog.setDefaultButton(ok_btn)
 		dialog.exec()
-		if dialog.clickedButton() == open_btn: 
+		if dialog.clickedButton() == open_btn:
 			QDesktopServices.openUrl(QUrl(f'https://candyman33.cc/p/RSAP/d/{ver}'))
 
 	def on_error(self, text):
