@@ -1,3 +1,20 @@
+"""Main window UI for RSAP
+Copyright (C) 2026 Candy_man.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+"""
+
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QFrame, QPushButton, QSizePolicy, QCheckBox, QLineEdit, QApplication
@@ -174,6 +191,7 @@ class RSAPMainWindow(QMainWindow):
 		self.start_btn.setText(tr('mainwnd_start'))
 		self.settings_btn.setText(tr('mainwnd_settings'))
 		self.about_btn.setText(tr('mainwnd_about'))
+		self.misc_label.setText('')
 		if self.width() <= 400:
 			self.misc_label.setText('<a href="hide_wnd">' + tr('mainwnd_hide') + '</a>')
 		else:
