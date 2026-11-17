@@ -17,7 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QFrame, QPushButton, QSizePolicy, QCheckBox, QLineEdit, QApplication
+from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QFrame, QPushButton, QSizePolicy, QCheckBox, QLineEdit, QApplication, QStyleFactory
 
 from core.utils import get_window_dimension as g
 from core.config import PLATFORM, VERSION
@@ -25,7 +25,7 @@ from ui.hidden_wnd import RSAPHiddenWnd
 from ui.settings_wnd import SettingsWnd
 from ui.about_wnd import RSAPAboutWnd
 from core.rand_engine import RandomEngine
-from core.settings import load as l
+from core.settings import load as l, save as s
 from core.translator import tr
 
 import logging
@@ -39,6 +39,11 @@ class RSAPMainWindow(QMainWindow):
 		lgr.info('Main window initiated')
 		if PLATFORM == 'Linux':
 			lgr.warning('Running on Linux. Some window features, such as stay on top, may not function correctly')
+
+		if l('style', QApplication.style().name()) not in QStyleFactory.keys():
+			s('style', QApplication.style().name())
+
+		QApplication.setStyle(QStyleFactory.create(l('style', QApplication.style().name())))
 
 		theme = int(l('theme', 0))
 		if theme == 0:

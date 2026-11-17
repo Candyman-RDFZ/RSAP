@@ -17,7 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from PySide6.QtCore import Qt, QSize, QRegularExpression, QUrl, QStandardPaths, QTimer
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QTabWidget, QVBoxLayout, QWidget, QHBoxLayout, QPushButton, QLabel, QGroupBox, QButtonGroup, QRadioButton, QCheckBox, QLineEdit, QMessageBox, QSpinBox, QFileDialog, QLayout, QComboBox, QApplication
+from PySide6.QtWidgets import QDialog, QTabWidget, QVBoxLayout, QWidget, QHBoxLayout, QPushButton, QLabel, QGroupBox, QButtonGroup, QRadioButton, QCheckBox, QLineEdit, QMessageBox, QSpinBox, QFileDialog, QLayout, QComboBox, QApplication, QStyleFactory
 from PySide6.QtGui import QRegularExpressionValidator
 
 from core.config import DEFAULT_DATA
@@ -253,6 +253,26 @@ class SettingsWnd(QDialog):
 		self.appr_layout.addWidget(self.theme_widget)
 		self.theme_layout_ = QVBoxLayout()
 		self.theme_layout = QHBoxLayout()
+
+		self.theme_warn = QLabel(tr('stgwnd_themewarn'))
+		self.theme_warn.setWordWrap(True)
+		self.theme_layout_.addWidget(self.theme_warn)
+
+		self.style_layout = QHBoxLayout()
+		self.theme_layout_.addLayout(self.style_layout)
+		self.style_lbl = QLabel(tr('stgwnd_style'))
+		self.style_layout.addWidget(self.style_lbl)
+
+		self.style_cbb = QComboBox()
+		self.style_cbb.addItems(list(QStyleFactory.keys()))
+
+		if l('style', QApplication.style().name()) not in QStyleFactory.keys():
+			s('style', QApplication.style().name())
+
+		self.style_cbb.setCurrentIndex(self.style_cbb.findText(l('style', QApplication.style().name()), flags=~Qt.MatchCaseSensitive))
+		self.style_layout.addWidget(self.style_cbb)
+		self.style_layout.addStretch()
+
 		self.theme_layout_.addLayout(self.theme_layout)
 		self.theme_widget.setLayout(self.theme_layout_)
 
@@ -265,10 +285,6 @@ class SettingsWnd(QDialog):
 		self.theme_layout.addWidget(self.theme_cbb)
 
 		self.theme_layout.addStretch()
-
-		self.theme_warn = QLabel(tr('stgwnd_themewarn'))
-		self.theme_warn.setWordWrap(True)
-		self.theme_layout_.addWidget(self.theme_warn)
 
 		self.lang_widget = QGroupBox(tr('stgwnd_lang'))
 		self.appr_layout.addWidget(self.lang_widget)
@@ -367,6 +383,10 @@ class SettingsWnd(QDialog):
 		self.antirep_num = int(l('antirep_num', int(l('data', DEFAULT_DATA)['tot']) // 2))
 		self.antirep_numspn.setRange(1, l('data', DEFAULT_DATA)['tot'])
 		self.antirep_changed(0)
+
+		self.style_cbb.adjustSize()
+		self.theme_cbb.adjustSize()
+
 		self.name_table.set_value(dict(l('data', DEFAULT_DATA)))
 
 	def reload_lang(self):
@@ -416,6 +436,7 @@ class SettingsWnd(QDialog):
 
 		self.theme_widget.setTitle(tr('stgwnd_theme'))
 		self.theme_lbl.setText(tr('stgwnd_seltheme'))
+		self.style_lbl.setText(tr('stgwnd_style'))
 		self.theme_cbb.setItemText(0, tr('stgwnd_sysdef'))
 		self.theme_cbb.setItemText(1, tr('stgwnd_light'))
 		self.theme_cbb.setItemText(2, tr('stgwnd_dark'))
@@ -450,6 +471,8 @@ class SettingsWnd(QDialog):
 
 		s('data', self.name_table.get_value())
 
+		s('style', self.style_cbb.currentText())
+		QApplication.setStyle(QStyleFactory.create(self.style_cbb.currentText()))
 		s('theme', int(self.theme_cbb.currentIndex()))
 		tmp_idx = self.theme_cbb.currentIndex()
 		if tmp_idx == 0:
