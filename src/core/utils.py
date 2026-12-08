@@ -51,7 +51,7 @@ def get_about_wnd_dimension() -> QSize:
 	height = width
 	return QSize(width, height)
 
-def get_dlg_dimension() -> QSize():
+def get_dlg_dimension() -> QSize:
 	screen = QGuiApplication.primaryScreen()
 	width = int(screen.size().width() * 0.31 * 0.6)
 	height = screen.size().width() // 10
@@ -62,3 +62,27 @@ def sanitize_path(path: str, lang=False) -> str:
 		return str(ASSETS_ROOT / path)
 	else:
 		return str(LANG_ROOT / path)
+
+def get_people(data: dict, group: str) -> list:
+	tot = data['tot']
+	res = []
+	for i in range(tot):
+		if data[str(i)]['group'] == group:
+			res.append(str(i))
+	return res
+
+def get_tot(data: dict, group: str) -> int:
+	atot = data['tot']
+	res = 0
+	for i in range(atot):
+		if data[str(i)]['group'] == group:
+			res += 1
+	return res
+
+def get_tot_weight(data: dict, group: str) -> int:
+	tot = data['tot']
+	tot_weight = 0
+	for i in range(tot):
+		if data[str(i)]['group'] == group:
+			tot_weight += data[str(i)]['weight']
+	return tot_weight

@@ -16,220 +16,416 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 from PySide6.QtCore import Qt, QMimeData
-from PySide6.QtGui import QDrag
-from PySide6.QtWidgets import QAbstractItemView, QDialog, QTableWidget, QTableWidgetItem, QPushButton, QHeaderView, QMessageBox
+from PySide6.QtGui import QDrag, QPixmap, QPainter
+from PySide6.QtWidgets import QTreeWidget, QAbstractItemView, QTreeWidgetItem, QDialog, QPushButton, QMessageBox
 
-from .set_data_dialog import AddDialog, EditDialog
+from .set_data_dialog import AddDialog, EditDialog, AddGroupDialog
+from .spinbox_delegate import SpinboxDelegate
 from core.translator import tr
+from core.utils import get_people, get_tot_weight
 
-class NameTableWidget(QTableWidget):
-	def __init__(self, add_button: QPushButton, edit_button: QPushButton, del_button: QPushButton, parent=None):
+class NameTableWidget(QTreeWidget):
+
+	MIME_TYPE = 'application/x-qabstractitemmodeldatalist'
+
+	def __init__(self, parent, add_btn: QPushButton, edit_btn: QPushButton, del_btn: QPushButton, addg_btn: QPushButton, editg_btn: QPushButton, delg_btn: QPushButton):
 		super().__init__(parent)
-		self.parent = parent
+		self.add_btn = add_btn
+		self.edit_btn = edit_btn
+		self.del_btn = del_btn
+		self.addg_btn = addg_btn
+		self.editg_btn = editg_btn
+		self.delg_btn = delg_btn
+		self.del_btn.setShortcut('Del')
 
-		self.add_button = add_button
-		self.edit_button = edit_button
-		self.del_button = del_button
+		self.add_btn.clicked.connect(self.addp)
+		self.edit_btn.clicked.connect(self.editp)
+		self.del_btn.clicked.connect(self.delp)
 
-		self.setColumnCount(4)
-		self.setHorizontalHeaderLabels([tr('nametb_idx'), tr('nametb_name'), tr('nametb_wei'), tr('nametb_ch')])
-		self.verticalHeader().setVisible(False)
-		self.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-		self.setSelectionBehavior(QAbstractItemView.SelectRows)
-		self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+		self.addg_btn.clicked.connect(self.addg)
+		self.editg_btn.clicked.connect(self.editg)
+		self.delg_btn.clicked.connect(self.delg)
 
 		self.setDragEnabled(True)
 		self.setAcceptDrops(True)
 		self.setDropIndicatorShown(True)
-		self.setDragDropMode(QAbstractItemView.DragDrop)
-		self.setDefaultDropAction(Qt.MoveAction)
-		self.dragged_row = -1
-		
-		self.add_button.clicked.connect(self.add_row)
-		self.edit_button.clicked.connect(self.edit_row)
-		self.del_button.clicked.connect(self.del_row)
-		self.itemSelectionChanged.connect(self.update_edit_del)
+		self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+		self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+		self.setDefaultDropAction(Qt.DropAction.MoveAction)
+		self.setExpandsOnDoubleClick(False)
+		self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
 
-		self.tot = 0
-		self.tot_weight = 0
+		delegate = SpinboxDelegate(self)
+		self.setItemDelegateForColumn(2, delegate)
 
-		self.update_edit_del()
-	
-	def reload_lang(self):
-		self.setHorizontalHeaderLabels([tr('nametb_idx'), tr('nametb_name'), tr('nametb_wei'), tr('nametb_ch')])
+		self.setColumnCount(4)
+		self.setHeaderLabels([tr('nametb_idx'), tr('nametb_name'), tr('nametb_wei'), tr('nametb_ch')])
 
-	def update_edit_del(self):
-		sel_rows = self.selectionModel().selectedRows()
-		self.del_button.setEnabled(bool(sel_rows))
-		self.edit_button.setEnabled(bool(sel_rows))
+		self.dragged_items = []
 
-	def verify_data(self, row, index, name, weight, multi=False) -> bool:
-		if not multi:
-			for i in range(self.tot):
-				if self.item(i, 0).text() == index and i != row:
-					QMessageBox.critical(self.parent, 'Error - RSAP', f'The index ({index}) cannot be the same as No. {index} (Name: {self.item(i, 1).text()}; Weight: {self.item(i, 2).text()}).', buttons=QMessageBox.Ok)
-					return False
-		if weight == '':
-			QMessageBox.critical(self.parent, 'Error - RSAP', 'The weight cannot be empty.', buttons=QMessageBox.Ok)
-			return False
-		if int(weight) < 0:
-			QMessageBox.critical(self.parent, 'Error - RSAP', 'The weight cannot be smaller than 0.', buttons=QMessageBox.Ok)
-			return False
-		return True
+		self.itemChanged.connect(self.recalc_chances)
+		self.itemSelectionChanged.connect(self.upd_btns)
+		self.itemDoubleClicked.connect(self.on_double_click)
+		self.upd_btns()
 
-	def upd_chances(self):
-		for i in range(self.tot):
-			if self.tot_weight:
-				self.setItem(i, 3, QTableWidgetItem(str(f'{(int(self.item(i, 2).text()) / self.tot_weight * 100):.2f}%')))
+	def upd_btns(self):
+		all_group = True
+		all_people = True
+		sel_items = self.selectedItems()
+		for item in sel_items:
+			if self.indexOfTopLevelItem(item) != -1:
+				all_people = False
 			else:
-				self.setItem(i, 3, QTableWidgetItem('/'))
+				all_group = False
+		self.edit_btn.setEnabled(all_people and bool(sel_items))
+		self.del_btn.setEnabled(all_people and bool(sel_items))
 
-	def add_row(self):
-		dialog = AddDialog(self.parent, 1)
+		self.editg_btn.setEnabled(all_group and len(sel_items) == 1 and '<Default>' not in [item.text(0) for item in sel_items])
+		self.delg_btn.setEnabled(all_group and len(sel_items) >= 1 and '<Default>' not in [item.text(0) for item in sel_items])
+
+	def reload_lang(self):
+		self.setHeaderLabels([tr('nametb_idx'), tr('nametb_name'), tr('nametb_wei'), tr('nametb_ch')])
+
+	def addp(self):
+		selected = {id(item) for item in self.selectedItems()}
+		found = ''
+
+		for gid in range(self.topLevelItemCount()):
+			group = self.topLevelItem(gid)
+			if id(group) in selected:
+				found = group.text(0)
+		if not found or len(selected) > 1:
+			found = '<Default>'
+
+		group_list = [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
+		add_dialog = AddDialog(self, 1, [cur_group.text(0) for cur_group in group_list], found)
+		if add_dialog.exec() != QDialog.Accepted:
+			return
+		idx, name, weight, group = add_dialog.values()
+
+		for group_ in group_list:
+			if group_.text(0) == group:
+				gitem = group_
+
+		self.clearSelection()
+		new_item = self.add_child(gitem, idx, name, str(weight))
+		new_item.setSelected(True)
+		self.scrollToItem(new_item)
+		self.recalc_chances()
+
+	def editp(self):
+		selected = list({item for item in self.selectedItems()})
+		multi = len(selected) > 1
+
+		idxs = list(dict.fromkeys([item.text(0) for item in self.selectedItems()]))
+		names = list(dict.fromkeys([item.text(1) for item in self.selectedItems()]))
+
+		group_list = [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
+
+		if not multi:
+			sel_item = self.selectedItems()[0]
+			cur_weight = int(sel_item.text(2))
+			dialog = EditDialog(self, idxs, names, cur_weight, False, [cur_group.text(0) for cur_group in group_list], sel_item.parent().text(0))
+			if dialog.exec() != QDialog.Accepted:
+				return
+			idx, name, weight, group = dialog.values()
+			sel_item.setText(0, idx)
+			sel_item.setText(1, name)
+			sel_item.setText(2, str(weight))
+
+			for g in group_list:
+				if g.text(0) == group:
+					gitem = g
+
+			if gitem != sel_item.parent():
+				item_idx = sel_item.parent().indexOfChild(sel_item)
+				sel_item.parent().takeChild(item_idx)
+				self.add_child(gitem, idx, name, str(weight))
+		else:
+			same_group = True
+			cur_group = selected[0].parent().text(0)
+			for i in range(1, len(selected)):
+				if selected[i].parent().text(0) != cur_group:
+					same_group = False
+			if not same_group:
+				cur_group = '<Default>'
+			dialog = EditDialog(self, idxs, names, 1, True, [cur_group.text(0) for cur_group in group_list], cur_group)
+			if dialog.exec() != QDialog.Accepted:
+				return
+			weight, group = dialog.values()
+
+			for g in group_list:
+				if g.text(0) == group:
+					gitem = g
+
+			for item in selected:
+				item.setText(2, str(weight))
+				if item.parent() != gitem:
+					item.parent().takeChild(item.parent().indexOfChild(item))
+					self.add_child(gitem, item.text(0), item.text(1), item.text(2))
+
+		self.recalc_chances()
+
+	def delp(self):
+		for item in self.selectedItems():
+			item.parent().takeChild(item.parent().indexOfChild(item))
+
+	def _add_editg(self, edit):
+		if edit:
+			cur_gname = self.selectedItems()[0].text(0)
+			dialog = AddGroupDialog(self, cur_gname, True)
+		else:
+			dialog = AddGroupDialog(self)
+			
 		if dialog.exec() != QDialog.Accepted:
-			return None
-		index, name, weight = dialog.values()
-		weight = int(weight)
+			return
+		gname = dialog.values()
+		group_list = [self.topLevelItem(i).text(0) for i in range(self.topLevelItemCount())]
+
+		while gname in group_list:
+			if edit: break
+			msgbox = QMessageBox(self)
+			msgbox.setIcon(QMessageBox.Critical)
+			msgbox.setWindowTitle(tr('updchk_error') + ' - RSAP')
+			msgbox.setText(tr('nametb_gdup', gname=gname))
+
+			ok_btn = msgbox.addButton(tr('stgwnd_ok'), QMessageBox.ButtonRole.AcceptRole)
+			cancel_btn = msgbox.addButton(tr('stgwnd_cancel'), QMessageBox.ButtonRole.RejectRole)
+			msgbox.exec()
+
+			if msgbox.clickedButton() == cancel_btn:
+				return
+			
+			dialog = AddGroupDialog(self)
+			if dialog.exec() != QDialog.Accepted:
+				return
+			gname = dialog.values()
+
+		self.clearSelection()
+		if not edit:
+			new_item = self.add_group(gname)
+			new_item.setSelected(True)
+			self.scrollToItem(new_item)
+		else:
+			for gid in range(self.topLevelItemCount()):
+				cur_item = self.topLevelItem(gid)
+				if cur_item.text(0) == cur_gname:
+					cur_item.setText(0, gname)
+
+	def addg(self):
+		self._add_editg(False)
+	def editg(self):
+		self._add_editg(True)
+	def delg(self):
+		sel_items = self.selectedItems()
+		for item in sel_items:
+			self.takeTopLevelItem(self.indexOfTopLevelItem(item))
+
+	def recalc_chances(self, item=None, col=None):
+		if item is not None:
+			gitem = item.parent()
+			tot_weight = get_tot_weight(self.get_value(), gitem.text(0))
+			for pid in range(gitem.childCount()):
+				person = gitem.child(pid)
+				person.setText(3, f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/')
+			return
+		for gid in range(self.topLevelItemCount()):
+			gitem = self.topLevelItem(gid)
+			tot_weight = get_tot_weight(self.get_value(), gitem.text(0))
+			for pid in range(gitem.childCount()):
+				person = gitem.child(pid)
+				person.setText(3, f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/')
+
+	def add_group(self, name):
+		item = QTreeWidgetItem([name])
+		font = item.font(0)
+		font.setBold(True)
+		item.setFont(0, font)
+
+		item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDragEnabled | Qt.ItemIsEditable)
+
+		self.addTopLevelItem(item)
+		return item
+
+	def add_child(self, group, idx, name, weight):
+		item = QTreeWidgetItem([idx, name, weight])
+		item.setFlags(item.flags() | Qt.ItemIsEditable)
+		group.addChild(item)
+		return item
+
+	def startDrag(self, supportedActions):
+		selected = {id(item) for item in self.selectedItems()}
+		self.dragged_items = []
+
+		for i in range(self.topLevelItemCount()):
+			group = self.topLevelItem(i)
+			for j in range(group.childCount()):
+				child = group.child(j)
+				if id(child) in selected:
+					self.dragged_items.append(child)
 		
-		if not self.verify_data(-1, index, name, weight):
+		if not self.dragged_items:
 			return
 
-		self.insertRow(self.tot)
-		self.setItem(self.tot, 0, QTableWidgetItem(index))
-		self.setItem(self.tot, 1, QTableWidgetItem(name))
-		self.setItem(self.tot, 2, QTableWidgetItem(str(weight)))
-		self.tot_weight += weight
-		self.tot += 1
-		self.upd_chances()
-	
-	def edit_row(self):
-		sel_rows = self.selectionModel().selectedRows()
-		if not sel_rows:
-			return None
+		rects = [self.visualItemRect(item) for item in self.dragged_items]
+		width = max(rect.width() for rect in rects)
+		height = sum(rect.height() for rect in rects)
 
-		rows = [cur.row() for cur in sel_rows]
-		idxs = [self.item(row, 0).text() for row in rows]
-		names = [self.item(row, 1).text() for row in rows]
-		weights = [self.item(row, 2).text() for row in rows]
-		multi = len(rows) != 1
+		pixmap = QPixmap(width, height)
+		pixmap.fill(Qt.GlobalColor.transparent)
+		painter = QPainter(pixmap)
 
-		dialog = EditDialog(self.parent, idxs, names, 1 if multi else weights[0], multi)
-		if dialog.exec() != QDialog.Accepted:
-			return None
-		values = dialog.values()
-
-		if multi:
-			if not self.verify_data(-1, None, None, int(values), True):
-				return
-			for row in rows:
-				pre = self.item(row, 2).text()
-				self.setItem(row, 2, QTableWidgetItem(str(values)))
-				self.tot_weight -= int(pre) - int(values)
-		else:
-			row = rows[0]
-			if not self.verify_data(row, values[0], values[1], values[2]):
-				return
-			self.setItem(row, 0, QTableWidgetItem(values[0]))
-			self.setItem(row, 1, QTableWidgetItem(values[1]))
-			pre = self.item(row, 2).text()
-			if str(values[2]):
-				self.setItem(row, 2, QTableWidgetItem(str(values[2])))
-				self.tot_weight -= int(pre) - int(values[2])
-
-		self.upd_chances()
-
-	def del_row(self, row=None):
-		sel_rows = self.selectionModel().selectedRows()
-		if not sel_rows:
-			return None
-		rows = [cur.row() for cur in sel_rows]
-		rows.sort(reverse=True)
-		for row in rows:
-			weight = self.item(row, 2).text()
-			self.removeRow(row)
-			self.tot -= 1
-			self.tot_weight -= int(weight)
-
-		self.upd_chances()
-
-	def startDrag(self, supported_actions):
-		sel_rows = self.selectionModel().selectedRows()
-		if not sel_rows:
-			return None
-		self.dragged_row = sel_rows[0].row()
-		mime_data = QMimeData()
+		y = 0
+		for item, rect in zip(self.dragged_items, rects):
+			painter.drawPixmap(0, y, self.viewport().grab(rect))
+			y += rect.height()
+		painter.end()
+		
 		drag = QDrag(self)
-		drag.setMimeData(mime_data)
-		drag.exec(Qt.MoveAction)
-		self.dragged_row = -1
-	
+		mime = QMimeData()
+		mime.setData(self.MIME_TYPE, b'move')
+		drag.setMimeData(mime)
+		drag.setPixmap(pixmap)
+		drag.setHotSpot(pixmap.rect().topLeft())
+		drag.exec(Qt.DropAction.MoveAction)
+
 	def dragEnterEvent(self, event):
-		if event.source() is self:
+		if event.mimeData().hasFormat(self.MIME_TYPE):
+			super().dragEnterEvent(event)
+			if event.modifiers() & Qt.ControlModifier:
+				event.setDropAction(Qt.DropAction.CopyAction)
+			else:
+				event.setDropAction(Qt.DropAction.MoveAction)
 			event.acceptProposedAction()
 		else:
 			event.ignore()
-	
+
 	def dragMoveEvent(self, event):
-		if event.source() is self:
+		if event.mimeData().hasFormat(self.MIME_TYPE):
+			super().dragMoveEvent(event)
+			if event.modifiers() & Qt.ControlModifier:
+				event.setDropAction(Qt.DropAction.CopyAction)
+			else:
+				event.setDropAction(Qt.DropAction.MoveAction)
 			event.acceptProposedAction()
 		else:
 			event.ignore()
-	
+
 	def dropEvent(self, event):
-		if event.source() is not self:
+		if not event.mimeData().hasFormat(self.MIME_TYPE):
 			event.ignore()
-			return None
-		if self.dragged_row < 0:
-			event.ignore()
-			return None
-		pos = event.position().toPoint()
-		target = self.rowAt(pos.y())
-		if target < 0:
-			event.ignore()
-			return None
-		if target == self.dragged_row:
-			event.acceptProposedAction()
 			return
-		self.swap_rows(self.dragged_row, target)
-		self.selectRow(target)
-		event.acceptProposedAction()
-	
-	def swap_rows(self, row1, row2):
-		for col in range(2):
-			item1 = self.item(row1, col)
-			item2 = self.item(row2, col)
-			item1 = item1.clone() if item1 else None
-			item2 = item2.clone() if item2 else None
-			self.setItem(row1, col, item2)
-			self.setItem(row2, col, item1)
+		moving = self.dragged_items
+
+		if not moving:
+			event.ignore()
+			return
+
+		target = self.itemAt(event.position().toPoint())
+		if target is None:
+			event.ignore()
+			return
+		position = self.dropIndicatorPosition()
+		if target.parent() is None:
+			if position != QAbstractItemView.DropIndicatorPosition.OnItem:
+				event.ignore()
+				return
+			dest = target
+			index = dest.childCount()
+		else:
+			dest = target.parent()
+			index = dest.indexOfChild(target)
+			if any(target is item for item in moving):
+				event.ignore()
+				return
+			if position == QAbstractItemView.DropIndicatorPosition.OnItem:
+				index += 1
+			elif position == QAbstractItemView.DropIndicatorPosition.AboveItem:
+				pass
+			elif position == QAbstractItemView.DropIndicatorPosition.BelowItem:
+				index += 1
+			else:
+				event.ignore()
+				return
+		if event.modifiers() & Qt.ControlModifier:
+			new_items = []
+			for item in moving:
+				clone = item.clone()
+				dest.insertChild(index, clone)
+				new_items.append(clone)
+				index += 1
+			event.setDropAction(Qt.DropAction.CopyAction)
+		else:
+			for item in moving:
+				if item.parent() is dest:
+					old_index = dest.indexOfChild(item)
+					if old_index < index:
+						index -= 1
+			for item in moving:
+				parent = item.parent()
+				old_index = parent.indexOfChild(item)
+				parent.takeChild(old_index)
+			for item in moving:
+				dest.insertChild(index, item)
+				index += 1
+
+			new_items = moving
+			event.setDropAction(Qt.DropAction.MoveAction)
+
+		self.clearSelection()
+		for item in new_items:
+			item.setSelected(True)
+		self.recalc_chances()
+
+		event.accept()
+
+	def on_double_click(self, item, col):
+		is_group = self.indexOfTopLevelItem(item) != -1
+		if is_group:
+			if item.text(0) == '<Default>':
+				return
+			self.editItem(item, 0)
+			return
+		if col == 3: col = 2
+		self.editItem(item, col)
+		self.recalc_chances()
+
+	def keyPressEvent(self, event):
+		if event.key() == Qt.Key_F2:
+			item = self.currentItem()
+			if item is None: return
+			self.on_double_click(item, self.currentColumn())
+			event.accept()
+			return
+		super().keyPressEvent(event)
 
 	def get_value(self) -> dict:
-		res = {'tot': self.tot, 'tot_weight': self.tot_weight}
-		for i in range(self.tot):
-			cur_data = {'idx': self.item(i, 0).text(), 'name': self.item(i, 1).text(), 'weight': int(self.item(i, 2).text())}
-			res[str(i)] = cur_data
+		res = {'groups': []}
+		tot = 0
+
+		for gid in range(self.topLevelItemCount()):
+			group = self.topLevelItem(gid)
+			gname = group.text(0)
+			res['groups'].append(gname)
+			for pid in range(group.childCount()):
+				person = group.child(pid)
+				idx = person.text(0)
+				name = person.text(1)
+				weight = int(person.text(2))
+				res[str(tot)] = {'idx': idx, 'name': name, 'weight': weight, 'group': gname}
+				tot += 1
+
+		res['tot'] = tot
 		return res
-	
+
 	def set_value(self, data: dict):
-		try:
-			self.tot = int(data['tot'])
-			self.tot_weight = int(data['tot_weight'])
-			self.setRowCount(self.tot)
-			for i in range(self.tot):
-				cur_dict = data[str(i)]
-				index = cur_dict['idx']
-				name = cur_dict['name']
-				weight = cur_dict['weight']
-				self.setItem(i, 0, QTableWidgetItem(index))
-				self.setItem(i, 1, QTableWidgetItem(name))
-				self.setItem(i, 2, QTableWidgetItem(str(weight)))
-				if self.tot_weight != 0:
-					self.setItem(i, 3, QTableWidgetItem(f'{(weight / self.tot_weight * 100):.2f}%'))
-				else:
-					self.setItem(i, 3, QTableWidgetItem('/'))
-		except Exception as e:
-			dialog = QMessageBox.critical(self.parent, 'Error - RSAP', 'Cannot load data from settings.', buttons=QMessageBox.Ok)
-			self.clearContents()
-			self.setRowCount(0)
-			self.tot = 0
-			self.tot_weight = 0
+		self.clear()
+		group_list = data['groups']
+		for group in group_list:
+			group_item = self.add_group(group)
+			cur_people = get_people(data, group)
+			for ps in cur_people:
+				cur_person = data[ps]
+				self.add_child(group_item, cur_person['idx'], cur_person['name'], str(cur_person['weight']))
+			self.recalc_chances()
+			group_item.setExpanded(True)

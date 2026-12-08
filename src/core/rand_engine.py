@@ -17,8 +17,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from PySide6.QtCore import QTimer
 
+from core.config import DEFAULT_DATA
 from core.translator import tr
 from .settings import load as l
+from core.utils import get_tot, get_tot_weight, get_people
 
 from random import Random, randint
 import logging
@@ -41,10 +43,6 @@ class RandomEngine:
 		self.data = dict(l('data', {'tot': 0, 'tot_weight': 0}))
 		
 		self.tot = self.data['tot']
-		self.tot_weight = self.data['tot_weight']
-
-		self.pool = self.build_pool()
-
 		self.stop_cnt = int(l('ats_num', 20))
 		self.stop_timer = QTimer(self.parent_wnd)
 		self.stop_timer.timeout.connect(self._timer_step)
@@ -53,14 +51,18 @@ class RandomEngine:
 		self.antirep_num = int(l('antirep_num', len(self.data) // 2))
 		self.antirep_queue = []
 
+		self.cur_group = '<Default>'
+
 		self.log_data()
+		self.load_group(self.cur_group)
 		self.upd_btns()
 	
 	def upd_btns(self):
-		self.parent_wnd.step_btn.setEnabled(bool(self.pool) and not self.stop_timer.isActive())
-		self.parent_wnd.start_btn.setEnabled(bool(self.pool))
+		self.parent_wnd.start_btn.setEnabled(get_tot(self.data, self.parent_wnd.group_cbb.currentText()) != 0 and get_tot_weight(self.data, self.parent_wnd.group_cbb.currentText()) != 0)
 
-	def reload_lang(self): pass
+	def load_group(self, group: str):
+		people = get_people(self.data, group)
+		self.pool = self.build_pool(people)
 
 	def reload_settings(self):
 		self.seed_type = int(l('seed_type', 0))
@@ -74,33 +76,29 @@ class RandomEngine:
 		self.stop_cnt = int(l('ats_num', 20))
 		self.antirep = int(l('antirep_enabled', 1))
 		self.antirep_num = int(l('antirep_num', len(self.data) // 2))
-		self.data = dict(l('data', {'tot': 0, 'tot_weight': 0}))
+		self.data = dict(l('data', DEFAULT_DATA))
 		self.tot = int(self.data['tot'])
-		self.tot_weight = int(self.data['tot_weight'])
-		self.pool = self.build_pool()
 		self.antirep_queue = []
 
+		self.load_group(self.cur_group)
 		self.upd_btns()
 		lgr.info('Random engine settings reloaded')
 
 	def log_data(self):
 		self.data_str = f'Data:\nTotal: {self.tot}'
-		if self.tot == 0 or self.tot_weight == 0: return
 		for i in range(self.tot):
 			cur_data = self.data[str(i)]
-			cur_chance = cur_data['weight'] / self.tot_weight * 100
-			cur_str = f'No. {cur_data['idx']}; Name: {cur_data['name']}; Weight: {cur_data['weight']}; Chance: {cur_chance:.2f}%'
+			# cur_chance = cur_data['weight'] / self.tot_weight * 100
+			cur_str = f'No. {cur_data['idx']}; Name: {cur_data['name']}; Weight: {cur_data['weight']}; Chance: {0:.2f}%'
 			self.data_str += '\n' + cur_str
 		lgr.info(self.data_str)
 
-	def build_pool(self) -> list:
+	def build_pool(self, people: list) -> list:
 		res = []
-		if self.tot == 0:
-			return []
-		for i in range(self.tot):
-			cur_weight = self.data[str(i)]['weight']
+		for pid in people:
+			cur_weight = self.data[pid]['weight']
 			for j in range(cur_weight):
-				res.append(i)
+				res.append(pid)
 		return res
 	
 	def rem_from_pool(self, idx):
@@ -132,7 +130,8 @@ class RandomEngine:
 		idx = self.data[str(cur)]['idx']
 		name = self.data[str(cur)]['name']
 		weight = self.data[str(cur)]['weight']
-		chance = self.data[str(cur)]['weight'] / self.tot_weight * 100
+		tot_weight = get_tot_weight(self.data, self.cur_group)
+		chance = self.data[str(cur)]['weight'] / tot_weight * 100
 		lgr.info(f'Current person: No. {idx} ({name})')
 		return (idx, name, weight, chance)
 
@@ -156,13 +155,15 @@ class RandomEngine:
 		self.stop_timer.stop()
 		self._stop_cnt = self.stop_cnt
 		self.parent_wnd.start_btn.setText(tr('mainwnd_start'))
-		self.parent_wnd.step_btn.setEnabled(True)
+		self.parent_wnd.autostop_chk.setEnabled(True)
+		self.parent_wnd.group_cbb.setEnabled(True)
 		lgr.info('Stopped')
 
 	def start(self):
 		self.parent_wnd.start_btn.setText(tr('mainwnd_stop', stop_cnt=self.stop_cnt))
-		self.parent_wnd.step_btn.setEnabled(False)
 		self._stop_cnt = self.stop_cnt
+		self.parent_wnd.autostop_chk.setEnabled(False)
+		self.parent_wnd.group_cbb.setEnabled(False)
 		self._start()
 	
 	def toggle(self):

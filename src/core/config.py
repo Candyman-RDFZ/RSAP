@@ -30,4 +30,4 @@ EXEC = getattr(sys, 'frozen', False)
 ASSETS_ROOT = (pathlib.Path(sys._MEIPASS) if EXEC else pathlib.Path(__file__).parents[1]) / 'assets'
 LANG_ROOT = (pathlib.Path(sys._MEIPASS) if EXEC else pathlib.Path(__file__).parents[1]) / 'lang'
 
-DEFAULT_DATA = {'tot': 0, 'tot_weight': 0}
+DEFAULT_DATA = {'tot': 2, 'groups': ['<Default>', 'Test'], '0': {'idx': '1', 'name': 'Raina', 'weight': 1, 'group': '<Default>'}, '1': {'idx': '2', 'name': '<Test>', 'weight': 1, 'group': '<Default>'}}

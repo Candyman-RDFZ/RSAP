@@ -17,7 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from PySide6.QtCore import Qt, QSize, QRegularExpression, QUrl, QStandardPaths, QTimer
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QTabWidget, QVBoxLayout, QWidget, QHBoxLayout, QPushButton, QLabel, QGroupBox, QButtonGroup, QRadioButton, QCheckBox, QLineEdit, QMessageBox, QSpinBox, QFileDialog, QLayout, QComboBox, QApplication, QStyleFactory
+from PySide6.QtWidgets import QDialog, QTabWidget, QVBoxLayout, QWidget, QHBoxLayout, QPushButton, QLabel, QGroupBox, QButtonGroup, QRadioButton, QCheckBox, QLineEdit, QMessageBox, QSpinBox, QFileDialog, QLayout, QComboBox, QApplication, QStyleFactory, QGridLayout
 from PySide6.QtGui import QRegularExpressionValidator
 
 from core.config import DEFAULT_DATA
@@ -312,27 +312,38 @@ class SettingsWnd(QDialog):
 		self.name_warn.setWordWrap(True)
 		self.name_layout_.addWidget(self.name_warn)
 
-		self.name_wdg = QWidget()
 		self.name_layout = QHBoxLayout()
-		self.name_wdg.setLayout(self.name_layout)
+		self.name_layout_.addLayout(self.name_layout)
 
-		self.btns_layout = QVBoxLayout()
 		self.btns_widget = QWidget()
+		self.btns_layout = QVBoxLayout()
 		self.btns_widget.setLayout(self.btns_layout)
+		self.btns_layout.setContentsMargins(5, 0, 5, 0)
 
 		self.add_btn = QPushButton(tr('stgwnd_add'))
 		self.edit_btn = QPushButton(tr('stgwnd_edit'))
 		self.del_btn = QPushButton(tr('stgwnd_del'))
-		self.btns_layout.addWidget(self.add_btn, alignment=Qt.AlignmentFlag.AlignTop)
-		self.btns_layout.addWidget(self.edit_btn, alignment=Qt.AlignmentFlag.AlignTop)
-		self.btns_layout.addWidget(self.del_btn, alignment=Qt.AlignmentFlag.AlignTop)
 
-		self.name_table = NameTableWidget(self.add_btn, self.edit_btn, self.del_btn, self)
+		self.btns_layout.addWidget(self.add_btn)
+		self.btns_layout.addWidget(self.edit_btn)
+		self.btns_layout.addWidget(self.del_btn)
+
+		self.addg_btn = QPushButton(tr('stgwnd_addg'))
+		self.editg_btn = QPushButton(tr('stgwnd_editg'))
+		self.delg_btn = QPushButton(tr('stgwnd_delg'))
+
+		self.btns_layout.addSpacing(self.height() // 30)
+		self.btns_layout.addWidget(self.addg_btn)
+		self.btns_layout.addWidget(self.editg_btn)
+		self.btns_layout.addWidget(self.delg_btn)
+
+		self.name_table = NameTableWidget(self, self.add_btn, self.edit_btn, self.del_btn, self.addg_btn, self.editg_btn, self.delg_btn)
+		tmp_font = self.add_btn.font()
+		tmp_font.setPointSize(tmp_font.pointSize() * 6 // 5)
+		self.name_table.setFont(tmp_font)
 		self.name_table.set_value(dict(l('data', DEFAULT_DATA)))
 		self.name_layout.addWidget(self.name_table, stretch=1)
 		self.name_layout.addWidget(self.btns_widget, alignment=Qt.AlignmentFlag.AlignTop)
-
-		self.name_layout_.addWidget(self.name_wdg, stretch=1)
 
 		self.layout.setSizeConstraint(QLayout.SetFixedSize)
 
@@ -450,6 +461,10 @@ class SettingsWnd(QDialog):
 		self.edit_btn.setText(tr('stgwnd_edit'))
 		self.del_btn.setText(tr('stgwnd_del'))
 
+		self.addg_btn.setText(tr('stgwnd_addg'))
+		self.editg_btn.setText(tr('stgwnd_editg'))
+		self.delg_btn.setText(tr('stgwnd_delg'))
+
 	def save_settings(self, ok=False):
 		s('lang', int(self.lang_cbb.currentIndex()))
 		upd_lang()
@@ -485,7 +500,6 @@ class SettingsWnd(QDialog):
 		self.reload_lang()
 		self.name_table.reload_lang()
 		self.parent.reload_lang()
-		self.parent.random_engine.reload_lang()
 
 		self.reload_settings(True)
 		self.parent.reload_settings()

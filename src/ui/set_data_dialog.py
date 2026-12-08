@@ -15,26 +15,29 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QVBoxLayout, QHBoxLayout, QSpinBox, QLayout, QPushButton
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QVBoxLayout, QHBoxLayout, QSpinBox, QLayout, QComboBox
 
 from core.utils import get_dlg_dimension as g
 from core.translator import tr
 
 class AddDialog(QDialog):
-	def __init__(self, parent, default_weight):
+	def __init__(self, parent, default_weight, groups, default_group='<Default>'):
 		super().__init__(parent)
 		self.setWindowTitle(tr('nametb_addp') + ' - RSAP')
-		self.setFixedSize(g())
 		self.index_edit = QLineEdit()
 		self.name_edit = QLineEdit()
 		self.weight_edit = QSpinBox()
 		self.weight_edit.setValue(int(default_weight))
 		self.weight_edit.setRange(0, 10000)
+		self.group_edit = QComboBox()
+		self.group_edit.addItems(groups)
+		self.group_edit.setCurrentText(default_group)
 		
 		self.form = QFormLayout()
 		self.form.addRow(tr('nametb_idx') + ': ', self.index_edit)
 		self.form.addRow(tr('nametb_name') + ': ', self.name_edit)
 		self.form.addRow(tr('nametb_wei') + ': ', self.weight_edit)
+		self.form.addRow(tr('nametb_group') + ': ', self.group_edit)
 
 		self.button_box = QDialogButtonBox()
 		self.ok_btn = self.button_box.addButton(tr('stgwnd_ok'), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -50,14 +53,13 @@ class AddDialog(QDialog):
 		self.layout.setSizeConstraint(QLayout.SetFixedSize)
 	
 	def values(self) -> tuple:
-		return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value())
+		return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value(), self.group_edit.currentText())
 
 class EditDialog(QDialog):
-	def __init__(self, parent, idxs, names, default_weight, multi: bool):
+	def __init__(self, parent, idxs, names, default_weight, multi: bool, groups, default_group='<Default>'):
 		super().__init__(parent)
 		self.multi = multi
 		self.setWindowTitle(tr('nametb_editp') + ' - RSAP')
-		self.setFixedSize(g())
 		self.index_edit = QLineEdit()
 		self.name_edit = QLineEdit()
 		self.weight_edit = QSpinBox()
@@ -67,10 +69,15 @@ class EditDialog(QDialog):
 		else:
 			self.weight_edit.setValue(1)
 		
+		self.group_edit = QComboBox()
+		self.group_edit.addItems(groups)
+		self.group_edit.setCurrentText(default_group)
+		
 		self.form = QFormLayout()
 		self.form.addRow(tr('nametb_idx') + ': ', self.index_edit)
 		self.form.addRow(tr('nametb_name') + ': ', self.name_edit)
 		self.form.addRow(tr('nametb_wei') + ': ', self.weight_edit)
+		self.form.addRow(tr('nametb_group') + ': ', self.group_edit)
 
 		self.button_box = QDialogButtonBox()
 		self.ok_btn = self.button_box.addButton(tr('stgwnd_ok'), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -97,6 +104,32 @@ class EditDialog(QDialog):
 	
 	def values(self):
 		if self.multi:
-			return self.weight_edit.value()
+			return (self.weight_edit.value(), self.group_edit.currentText())
 		else:
-			return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value())
+			return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value(), self.group_edit.currentText())
+
+class AddGroupDialog(QDialog):
+	def __init__(self, parent, default_gname='', edit=False):
+		super().__init__(parent)
+		self.setWindowTitle((tr('stgwnd_addg') if not edit else tr('stgwnd_editg')) + ' - RSAP')
+		self.name_edit = QLineEdit()
+		self.name_edit.setText(default_gname)
+
+		self.form = QFormLayout()
+		self.form.addRow(tr('nametb_gname'), self.name_edit)
+
+		self.button_box = QDialogButtonBox()
+		self.ok_btn = self.button_box.addButton(tr('stgwnd_ok'), QDialogButtonBox.ButtonRole.AcceptRole)
+		self.cancel_btn = self.button_box.addButton(tr('stgwnd_cancel'), QDialogButtonBox.ButtonRole.RejectRole)
+		self.button_box.accepted.connect(self.accept)
+		self.button_box.rejected.connect(self.reject)
+
+		self.layout = QVBoxLayout()
+		self.layout.addLayout(self.form)
+		self.layout.addWidget(self.button_box)
+		self.setLayout(self.layout)
+
+		self.layout.setSizeConstraint(QLayout.SetFixedSize)
+
+	def values(self):
+		return self.name_edit.text()
