@@ -21,7 +21,7 @@ import platform
 
 NAME = 'RSAP'
 ORG = 'Candy_man'
-VERSION = '2.8a'
+VERSION = '1.0b1'
 ID = 'io.github.Candyman-RDFZ.RSAP'
 
 PLATFORM = platform.system()
@@ -30,4 +30,4 @@ EXEC = getattr(sys, 'frozen', False)
 ASSETS_ROOT = (pathlib.Path(sys._MEIPASS) if EXEC else pathlib.Path(__file__).parents[1]) / 'assets'
 LANG_ROOT = (pathlib.Path(sys._MEIPASS) if EXEC else pathlib.Path(__file__).parents[1]) / 'lang'
 
-DEFAULT_DATA = {'tot': 2, 'groups': ['<Default>', 'Test'], '0': {'idx': '1', 'name': 'Raina', 'weight': 1, 'group': '<Default>'}, '1': {'idx': '2', 'name': '<Test>', 'weight': 1, 'group': '<Default>'}}
+DEFAULT_DATA = {'tot': 0, 'groups': ['<Default>']}
