@@ -82,5 +82,8 @@
 	"stgwnd_addg": "添加組",
 	"stgwnd_editg": "編輯組",
 	"stgwnd_delg": "刪除組",
-	"nametb_gdup": "已經存在一個名稱為“{gname}”的組。"
+	"nametb_gdup": "已經存在一個名稱為“{gname}”的組。",
+	"impexp_rsap": "RSAP 配置文件 (*.rsap)",
+	"impexp_csv": "人員列表 (*.csv)",
+	"csv_err": "導入失敗。請檢查文件格式是否正確。"
 }

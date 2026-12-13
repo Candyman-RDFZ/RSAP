@@ -15,18 +15,18 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QTranslator, QLibraryInfo, QLocale
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QFrame, QPushButton, QComboBox, QCheckBox, QLineEdit, QApplication, QStyleFactory
 
-from core.utils import get_window_dimension as g
+from core.utils import get_window_dimension as g, sanitize_path as p
 from core.config import PLATFORM, VERSION, DEFAULT_DATA
 from ui.hidden_wnd import RSAPHiddenWnd
 from ui.settings_wnd import SettingsWnd
 from ui.about_wnd import RSAPAboutWnd
 from core.rand_engine import RandomEngine
 from core.settings import load as l, save as s
-from core.translator import tr
+from core.translator import tr, get_lang
 
 import logging
 
@@ -52,6 +52,10 @@ class RSAPMainWindow(QMainWindow):
 			QApplication.styleHints().setColorScheme(Qt.ColorScheme.Light)
 		elif theme == 2:
 			QApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+
+		self.translator = QTranslator()
+		self.translator.load(p(get_lang(), True))
+		QApplication.installTranslator(self.translator)
 
 		if int(l('stay_on_top', 1)):
 			self.on_top = 1
@@ -304,7 +308,8 @@ class RSAPMainWindow(QMainWindow):
 	def do_a_roll(self):
 		autostop = self.autostop_chk.isChecked()
 		cur_group = self.group_cbb.currentText()
-		self.random_engine.load_group(cur_group)
+		if cur_group != self.random_engine.cur_group:
+			self.random_engine.load_group(cur_group)
 		if autostop:
 			self.random_engine.toggle()
 		else:

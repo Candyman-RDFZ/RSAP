@@ -21,9 +21,9 @@ from PySide6.QtWidgets import QDialog, QTabWidget, QVBoxLayout, QWidget, QHBoxLa
 from PySide6.QtGui import QRegularExpressionValidator
 
 from core.config import DEFAULT_DATA
-from core.utils import get_settings_wnd_dimension as g, get_window_dimension as gw
-from core.settings import save as s, load as l, imp, exp
-from core.translator import tr, upd_lang
+from core.utils import get_settings_wnd_dimension as g, get_window_dimension as gw, sanitize_path as p
+from core.settings import save as s, load as l, imp, exp, imp_csv, exp_csv
+from core.translator import tr, upd_lang, get_lang
 
 from ui.name_table import NameTableWidget
 
@@ -269,7 +269,7 @@ class SettingsWnd(QDialog):
 		if l('style', QApplication.style().name()) not in QStyleFactory.keys():
 			s('style', QApplication.style().name())
 
-		self.style_cbb.setCurrentIndex(self.style_cbb.findText(l('style', QApplication.style().name()), flags=~Qt.MatchCaseSensitive))
+		self.style_cbb.setCurrentIndex(self.style_cbb.findText(l('style', QApplication.style().name()), flags=~Qt.MatchFixedString))
 		self.style_layout.addWidget(self.style_cbb)
 		self.style_layout.addStretch()
 
@@ -497,6 +497,9 @@ class SettingsWnd(QDialog):
 		elif tmp_idx == 2:
 			QApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark)
 
+		QApplication.removeTranslator(self.parent.translator)
+		self.parent.translator.load(p(get_lang(), True))
+		QApplication.installTranslator(self.parent.translator)
 		self.reload_lang()
 		self.name_table.reload_lang()
 		self.parent.reload_lang()
@@ -521,17 +524,60 @@ class SettingsWnd(QDialog):
 		self.close()
 		QTimer.singleShot(0, self.parent.upd_wndflags)
 
+	def imp_settings(self, data: dict):
+		self.antirep_chk.setChecked(data['antirep_enabled'])
+		self.antirep_num = int(data['antirep_num'])
+		self.antirep_numspn.setRange(1, int(data['data']['tot']))
+		self.antirep_changed(0)
+
+		self.ats_num.setValue(int(data['ats_num']))
+		self.ats_time.setValue(int(data['ats_time']))
+
+		self.name_table.set_value(data['data'])
+
+		self.seed_type = int(data['seed_type'])
+		self.cur_seed = int(data['rand_seed'])
+		self.seed_btn_changed(0)
+
 	def import_settings(self):
-		filename, _ = QFileDialog.getOpenFileName(self, tr('impexp_imp') + ' - RSAP', str(l('stg_dir', QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))), filter="RSAP Settings File (*.rsap)")
-		if not filename:
-			return
-		s('stg_dir', str(pathlib.Path(filename).parent))
-		imp(filename)
-		self.reload_settings()
+		dialog = QFileDialog(self, tr('impexp_imp') + ' - RSAP')
+		dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+		dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptOpen)
+		dialog.setDirectory(str(l('stg_dir', QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))))
+		dialog.setNameFilters([tr('impexp_rsap'), tr('impexp_csv')])
+
+		dialog.setLabelText(QFileDialog.DialogLabel.LookIn, QFileDialog.tr('Look in:'))
+		dialog.setLabelText(QFileDialog.DialogLabel.FileType, QFileDialog.tr('Files of type:'))
+
+		if dialog.exec() == QDialog.Accepted and dialog.selectedFiles():
+			filename = dialog.selectedFiles()[0]
+			s('stg_dir', str(pathlib.Path(filename).parent))
+			filter = dialog.selectedNameFilter()
+			if filter == tr('impexp_rsap'):
+				self.imp_settings(imp(filename))
+			else:
+				res = imp_csv(filename)
+				if res is None:
+					QMessageBox.critical(self, tr('updchk_error'), tr('csv_err'), QMessageBox.StandardButton.Ok)
+				else:
+					self.name_table.set_value(res)
 
 	def export_settings(self):
-		filename, _ = QFileDialog.getSaveFileName(self, tr('impexp_exp') + ' - RSAP', str(l('stg_dir', QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))) + '/Untitled_RSAP_Settings.rsap', filter="RSAP Settings File (*.rsap)")
-		if not filename:
-			return
-		s('stg_dir', str(pathlib.Path(filename).parent))
-		exp(filename)
+		dialog = QFileDialog(self, tr('impexp_exp') + ' - RSAP')
+		dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+		dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+		dialog.setDefaultSuffix('.rsap')
+		dialog.setDirectory(str(l('stg_dir', QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))))
+		dialog.setNameFilters([tr('impexp_rsap'), tr('impexp_csv')])
+
+		dialog.setLabelText(QFileDialog.DialogLabel.LookIn, QFileDialog.tr('Look in:'))
+		dialog.setLabelText(QFileDialog.DialogLabel.FileType, QFileDialog.tr('Files of type:'))
+
+		if dialog.exec() == QDialog.Accepted and dialog.selectedFiles():
+			filename = dialog.selectedFiles()[0]
+			s('stg_dir', str(pathlib.Path(filename).parent))
+			filter = dialog.selectedNameFilter()
+			if filter == tr('impexp_rsap'):
+				exp(filename)
+			else:
+				exp_csv(filename)

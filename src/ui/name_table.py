@@ -169,6 +169,7 @@ class NameTableWidget(QTreeWidget):
 	def delp(self):
 		for item in self.selectedItems():
 			item.parent().takeChild(item.parent().indexOfChild(item))
+		self.recalc_chances()
 
 	def _add_editg(self, edit):
 		if edit:
@@ -227,20 +228,25 @@ class NameTableWidget(QTreeWidget):
 			tot_weight = get_tot_weight(self.get_value(), gitem.text(0))
 			for pid in range(gitem.childCount()):
 				person = gitem.child(pid)
-				person.setText(3, f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/')
+				cur_chance = f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/'
+				person.setText(3, cur_chance)
+				person.setToolTip(3, cur_chance)
 			return
 		for gid in range(self.topLevelItemCount()):
 			gitem = self.topLevelItem(gid)
 			tot_weight = get_tot_weight(self.get_value(), gitem.text(0))
 			for pid in range(gitem.childCount()):
 				person = gitem.child(pid)
-				person.setText(3, f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/')
+				cur_chance = f'{(int(person.text(2)) / tot_weight * 100):.2f}%' if tot_weight != 0 else '/'
+				person.setText(3, cur_chance)
+				person.setToolTip(3, cur_chance)
 
 	def add_group(self, name):
 		item = QTreeWidgetItem([name])
 		font = item.font(0)
 		font.setBold(True)
 		item.setFont(0, font)
+		item.setToolTip(0, name)
 
 		item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDragEnabled | Qt.ItemIsEditable)
 
@@ -250,6 +256,9 @@ class NameTableWidget(QTreeWidget):
 	def add_child(self, group, idx, name, weight):
 		item = QTreeWidgetItem([idx, name, weight])
 		item.setFlags(item.flags() | Qt.ItemIsEditable)
+		item.setToolTip(0, idx)
+		item.setToolTip(1, name)
+		item.setToolTip(2, weight)
 		group.addChild(item)
 		return item
 

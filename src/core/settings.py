@@ -20,6 +20,7 @@ from core.config import NAME, ORG, DEFAULT_DATA
 from core.utils import get_window_dimension as g
 
 import json
+import csv
 import logging
 from random import randint
 lgr = logging.getLogger(__name__)
@@ -49,8 +50,6 @@ def exp(filepath):
 	initsz = (initsz.width(), initsz.height())
 	seed_type = int(l('seed_type', 0))
 	rand_seed = int(l('rand_seed', randint(0, int(1e15))))
-	stay_on_top = int(l('stay_on_top', 1))
-	wnd_behavior = int(l('wnd_behavior', 0))
 
 	data = {
 		'antirep_enabled': antirep_enabled,
@@ -65,15 +64,44 @@ def exp(filepath):
 	with open(filepath, 'w', encoding='utf-8') as file:
 		json.dump(data, file, indent=4)
 
-def imp(filepath):
-	s = save
+def imp(filepath) -> dict:
 	data = {}
 	with open(filepath, 'r', encoding='utf-8') as file:
 		data = json.load(file)
-	s('antirep_enabled', data['antirep_enabled'])
-	s('antirep_num', data['antirep_num'])
-	s('ats_num', data['ats_num'])
-	s('ats_time', data['ats_time'])
-	s('data', data['data'])
-	s('seed_type', data['seed_type'])
-	s('rand_seed', data['rand_seed'])
+	return data
+
+import csv
+
+def exp_csv(filepath):
+	data = load('data', DEFAULT_DATA)
+	with open(filepath, 'w', newline='', encoding='utf-8') as file:
+		writer = csv.writer(file)
+		tot = int(data['tot'])
+		for i in range(tot):
+			cur_data = data[str(i)]
+			cur_row = [cur_data['idx'], cur_data['name'], cur_data['weight'], cur_data['group']]
+			writer.writerow(cur_row)
+
+def imp_csv(filepath):
+	with open(filepath, 'r', newline='', encoding='utf-8') as file:
+		reader = csv.reader(file)
+		res = {'groups': []}
+		tot = 0
+		for row in reader:
+			lenr = len(row)
+			idx = '' if lenr <= 0 else row[0]
+			name = '' if lenr <= 1 else row[1]
+			weight = 1 if lenr <= 2 or row[2] == '' else row[2]
+			try:
+				weight = int(weight)
+				if weight < 0:
+					raise Exception('')
+			except:
+				return None
+			group = '<Default>' if lenr <= 3 or row[3] == '' else row[3]
+			if group not in res['groups']:
+				res['groups'].append(group)
+			res[str(tot)] = {'idx': idx, 'name': name, 'weight': weight, 'group': group}
+			tot += 1
+		res['tot'] = tot
+		return res

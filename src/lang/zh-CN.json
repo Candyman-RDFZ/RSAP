@@ -82,5 +82,8 @@
 	"stgwnd_addg": "添加组",
 	"stgwnd_editg": "编辑组",
 	"stgwnd_delg": "删除组",
-	"nametb_gdup": "已经存在一个名称为“{gname}”的组。"
+	"nametb_gdup": "已经存在一个名称为“{gname}”的组。",
+	"impexp_rsap": "RSAP 配置文件 (*.rsap)",
+	"impexp_csv": "人员列表 (*.csv)",
+	"csv_err": "导入失败。请检查文件格式是否正确。"
 }

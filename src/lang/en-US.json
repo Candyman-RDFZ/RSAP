@@ -82,5 +82,8 @@
 	"stgwnd_addg": "Add group",
 	"stgwnd_editg": "Edit group",
 	"stgwnd_delg": "Delete group",
-	"nametb_gdup": "There already exists a group with name \"{gname}\"."
+	"nametb_gdup": "There already exists a group with name \"{gname}\".",
+	"impexp_rsap": "RSAP settings file (*.rsap)",
+	"impexp_csv": "Person list (*.csv)",
+	"csv_err": "Loading failed. Please check if the format is correct."
 }
