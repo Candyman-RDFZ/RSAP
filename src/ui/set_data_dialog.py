@@ -15,7 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QVBoxLayout, QHBoxLayout, QSpinBox, QLayout, QComboBox
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QVBoxLayout, QLabel, QSpinBox, QLayout, QComboBox
 
 from core.utils import get_dlg_dimension as g
 from core.translator import tr
@@ -45,12 +45,12 @@ class AddDialog(QDialog):
 		self.button_box.accepted.connect(self.accept)
 		self.button_box.rejected.connect(self.reject)
 		
-		self.layout = QVBoxLayout()
-		self.layout.addLayout(self.form)
-		self.layout.addWidget(self.button_box)
-		self.setLayout(self.layout)
+		self.layout_ = QVBoxLayout()
+		self.layout_.addLayout(self.form)
+		self.layout_.addWidget(self.button_box)
+		self.setLayout(self.layout_)
 
-		self.layout.setSizeConstraint(QLayout.SetFixedSize)
+		self.layout_.setSizeConstraint(QLayout.SetFixedSize)
 	
 	def values(self) -> tuple:
 		return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value(), self.group_edit.currentText())
@@ -95,12 +95,12 @@ class EditDialog(QDialog):
 			self.name_edit.setEnabled(False)
 		self.index_edit.home(False)
 		self.name_edit.home(False)
-		self.layout = QVBoxLayout()
-		self.layout.addLayout(self.form)
-		self.layout.addWidget(self.button_box)
-		self.setLayout(self.layout)
+		self.layout_ = QVBoxLayout()
+		self.layout_.addLayout(self.form)
+		self.layout_.addWidget(self.button_box)
+		self.setLayout(self.layout_)
 
-		self.layout.setSizeConstraint(QLayout.SetFixedSize)
+		self.layout_.setSizeConstraint(QLayout.SetFixedSize)
 	
 	def values(self):
 		if self.multi:
@@ -109,14 +109,22 @@ class EditDialog(QDialog):
 			return (self.index_edit.text(), self.name_edit.text(), self.weight_edit.value(), self.group_edit.currentText())
 
 class AddGroupDialog(QDialog):
-	def __init__(self, parent, default_gname='', edit=False):
+	def __init__(self, parent, gid, groups: list, default_gname='', edit=False):
 		super().__init__(parent)
 		self.setWindowTitle((tr('stgwnd_addg') if not edit else tr('stgwnd_editg')) + ' - RSAP')
+		self.gid = gid
+		self.groups = groups
 		self.name_edit = QLineEdit()
 		self.name_edit.setText(default_gname)
+		self.name_edit.textChanged.connect(self.upd_gdup)
+
+		self.err_text = QLabel()
 
 		self.form = QFormLayout()
 		self.form.addRow(tr('nametb_gname'), self.name_edit)
+
+		self.err_lbl = QLabel(tr('nametb_gdup', gname=''))
+		self.err_lbl.setStyleSheet('color: red;')
 
 		self.button_box = QDialogButtonBox()
 		self.ok_btn = self.button_box.addButton(tr('stgwnd_ok'), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -124,12 +132,27 @@ class AddGroupDialog(QDialog):
 		self.button_box.accepted.connect(self.accept)
 		self.button_box.rejected.connect(self.reject)
 
-		self.layout = QVBoxLayout()
-		self.layout.addLayout(self.form)
-		self.layout.addWidget(self.button_box)
-		self.setLayout(self.layout)
+		self.layout_ = QVBoxLayout()
+		self.layout_.addLayout(self.form)
+		self.layout_.addWidget(self.err_lbl)
+		self.err_lbl.hide()
+		self.layout_.addWidget(self.button_box)
+		self.setLayout(self.layout_)
 
-		self.layout.setSizeConstraint(QLayout.SetFixedSize)
+		self.layout_.setSizeConstraint(QLayout.SetFixedSize)
+		self.upd_gdup()
+
+	def upd_gdup(self):
+		cur_text = self.name_edit.text()
+		if cur_text in self.groups and not self.groups.index(cur_text) == self.gid:
+			self.ok_btn.setEnabled(False)
+			self.err_lbl.setText(tr('nametb_gdup', gname=cur_text))
+			self.err_lbl.show()
+			self.name_edit.setStyleSheet('border: 1px solid red;')
+		else:
+			self.ok_btn.setEnabled(True)
+			self.err_lbl.hide()
+			self.name_edit.setStyleSheet('')
 
 	def values(self):
 		return self.name_edit.text()

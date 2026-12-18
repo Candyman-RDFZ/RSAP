@@ -20,7 +20,7 @@ from PySide6.QtGui import QDrag, QPixmap, QPainter
 from PySide6.QtWidgets import QTreeWidget, QAbstractItemView, QTreeWidgetItem, QDialog, QPushButton, QMessageBox
 
 from .set_data_dialog import AddDialog, EditDialog, AddGroupDialog
-from .spinbox_delegate import SpinboxDelegate
+from .delegates import SpinboxDelegate, LnedtDelegate
 from core.translator import tr
 from core.utils import get_people, get_tot_weight
 
@@ -55,8 +55,11 @@ class NameTableWidget(QTreeWidget):
 		self.setExpandsOnDoubleClick(False)
 		self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
 
-		delegate = SpinboxDelegate(self)
-		self.setItemDelegateForColumn(2, delegate)
+		self.ln_delegate = LnedtDelegate(self)
+		self.setItemDelegate(self.ln_delegate)
+
+		self.spn_delegate = SpinboxDelegate(self)
+		self.setItemDelegateForColumn(2, self.spn_delegate)
 
 		self.setColumnCount(4)
 		self.setHeaderLabels([tr('nametb_idx'), tr('nametb_name'), tr('nametb_wei'), tr('nametb_ch')])
@@ -173,10 +176,11 @@ class NameTableWidget(QTreeWidget):
 
 	def _add_editg(self, edit):
 		if edit:
-			cur_gname = self.selectedItems()[0].text(0)
-			dialog = AddGroupDialog(self, cur_gname, True)
+			cur_gitem = self.selectedItems()[0]
+			cur_gname = cur_gitem.text(0)
+			dialog = AddGroupDialog(self, self.indexOfTopLevelItem(cur_gitem), [self.topLevelItem(i).text(0) for i in range(self.topLevelItemCount())], cur_gname, True)
 		else:
-			dialog = AddGroupDialog(self)
+			dialog = AddGroupDialog(self, -1, [self.topLevelItem(i).text(0) for i in range(self.topLevelItemCount())])
 			
 		if dialog.exec() != QDialog.Accepted:
 			return
@@ -225,6 +229,7 @@ class NameTableWidget(QTreeWidget):
 	def recalc_chances(self, item=None, col=None):
 		if item is not None:
 			gitem = item.parent()
+			if gitem is None: return
 			tot_weight = get_tot_weight(self.get_value(), gitem.text(0))
 			for pid in range(gitem.childCount()):
 				person = gitem.child(pid)
@@ -375,7 +380,7 @@ class NameTableWidget(QTreeWidget):
 				old_index = parent.indexOfChild(item)
 				parent.takeChild(old_index)
 			for item in moving:
-				dest.insertChild(index, item)
+				dest.addChild(item)
 				index += 1
 
 			new_items = moving
@@ -391,9 +396,6 @@ class NameTableWidget(QTreeWidget):
 	def on_double_click(self, item, col):
 		is_group = self.indexOfTopLevelItem(item) != -1
 		if is_group:
-			if item.text(0) == '<Default>':
-				return
-			self.editItem(item, 0)
 			return
 		if col == 3: col = 2
 		self.editItem(item, col)
